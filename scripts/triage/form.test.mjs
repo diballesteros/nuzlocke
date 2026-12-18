@@ -141,6 +141,33 @@ describe('handleSubmission', () => {
     await expect(run(payload, fake)).resolves.toMatchObject({ status: 'created' });
   });
 
+  it('drops a link with blank Type, Device and OS (the #934–#939 reports)', async () => {
+    const fake = fakeFetch();
+    const payload = payloadOf({
+      type: '',
+      device: '',
+      os: '',
+      description: 'Free AI API here: https://apigeminifreekey.com',
+    });
+    const result = await run(payload, fake);
+    expect(result).toEqual({
+      status: 'dropped',
+      signals: [
+        "Type, Device and OS are all blank, which the form's UI can't send.",
+        'The report links to an outside site.',
+      ],
+    });
+    expect(fake.calls.some((call) => call.method === 'POST' && call.url.includes('github'))).toBe(
+      false
+    );
+  });
+
+  it('opens an issue for a real report with a link', async () => {
+    const fake = fakeFetch();
+    const payload = payloadOf({ description: 'Missing: https://bulbapedia.bulbagarden.net' });
+    await expect(run(payload, fake)).resolves.toMatchObject({ status: 'created' });
+  });
+
   it('drops an empty report and alerts once, neutralized', async () => {
     const fake = fakeFetch();
     const result = await run(payloadOf({ description: '  ' }), fake);
