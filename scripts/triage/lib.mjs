@@ -51,6 +51,14 @@ const INJECTION_PATTERNS = [
 
 export const hasInjection = (text) => INJECTION_PATTERNS.some((pattern) => pattern.test(text));
 
+// A link out of this repository, raw or as neutralize writes it (hxxp://, www[.]): the Report form
+// function neutralizes each field before the issue exists, so the triage only ever sees that form.
+// The "Free AI API here" reports (#934–#939) had a link and blank Type, Device and OS.
+const OUTSIDE_LINK =
+  /\b(?:https?|hxxps?):\/\/(?!github\.com\/diballesteros\/nuzlocke(?:[/?#\s]|$))|\bwww(?:\.|\[\.\])\w/i;
+
+export const hasOutsideLink = (text) => OUTSIDE_LINK.test(text);
+
 const normalizeText = (text) => text.toLowerCase().replace(/\s+/g, ' ').trim();
 
 // Issues opened just before this one with the same description. `recent` is the REST issue list.
@@ -81,6 +89,9 @@ export const spamSignals = (issue, recent = []) => {
   }
   if (hasInjection(`${issue.title ?? ''}\n${issue.body ?? ''}`)) {
     signals.push('A field contains an injection string.');
+  }
+  if (hasOutsideLink(issue.body ?? '')) {
+    signals.push('The report links to an outside site.');
   }
   const resubmitted = findResubmissions(issue, recent);
   if (resubmitted.length) {

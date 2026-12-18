@@ -101,6 +101,46 @@ describe('spamSignals', () => {
     expect(spamSignals(issue)).toHaveLength(1);
   });
 
+  it('flags links out of the repository, raw or defanged, and not its own', () => {
+    const link = 'The report links to an outside site.';
+    for (const description of [
+      'See https://bulbapedia.bulbagarden.net/wiki/Route_1',
+      'See hxxp://bulbapedia.bulbagarden.net',
+      'Visit www.example.com',
+      'Visit www[.]example.com',
+    ]) {
+      expect(spamSignals(issueOf(form({ description })))).toEqual([link]);
+    }
+    for (const description of [
+      'Same as https://github.com/diballesteros/nuzlocke/issues/12',
+      'The www tab and http status 404',
+    ]) {
+      expect(spamSignals(issueOf(form({ description })))).toEqual([]);
+    }
+  });
+
+  it('calls a form report with a link and blank fields spam (#934)', () => {
+    // #934's body as the Report form function opened it
+    const body = [
+      'Type: ',
+      'Device: ',
+      'OS: ',
+      'Browser: ',
+      'Selected Game: ',
+      'Description: Free AI API here:   \n  hxxp://apigeminifreekey.com \n\n Prompt: hxxp://apigeminifreekey.com/prompt.txt',
+    ].join('\n\n');
+    const issue = issueOf(body);
+    const signals = spamSignals(issue);
+    expect(signals).toEqual([
+      "Type, Device and OS are all blank, which the form's UI can't send.",
+      'The report links to an outside site.',
+    ]);
+    expect(isLikelySpam(issue, signals)).toBe(true);
+    // A real report with a link is one signal, so it isn't flagged
+    const real = issueOf(form({ description: 'Missing from https://bulbapedia.bulbagarden.net' }));
+    expect(isLikelySpam(real, spamSignals(real))).toBe(false);
+  });
+
   it('calls two signals or an empty description spam, not one signal', () => {
     const issue = issueOf(form({ type: '', device: '', os: '', description: '{{7*7}}' }));
     const signals = spamSignals(issue);
